@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ก๊วนแบดอ่างทอง (สำหรับผู้ชม)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase SDK (compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <!-- Google Fonts: Prompt -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Prompt', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen p-3 md:p-6 text-slate-800 antialiased">
+  <div class="max-w-md mx-auto bg-white rounded-3xl shadow-lg overflow-hidden border border-slate-200/80">
+    
+    <!-- Header -->
+    <div class="bg-gradient-to-r from-emerald-600 to-teal-600 p-6 text-white text-center shadow-inner">
+      <div class="inline-block bg-white/20 px-3 py-1 rounded-full text-xs font-light tracking-wide mb-1 backdrop-blur-sm">Ang Thong Badminton</div>
+      <h1 class="text-2xl font-bold tracking-tight">🏸 ก๊วนแบดอ่างทอง</h1>
+      <p class="text-emerald-100 text-xs mt-1 font-light">ระบบแสดงผลก๊วน จัดคู่แข่ง & สถิติ Win Rate (Viewer Mode)</p>
+    </div>
+
+    <!-- Navigation Bar (4 Tabs) -->
+    <div class="flex border-b border-slate-100 bg-slate-50/50 p-1.5 gap-1 text-[11px] font-semibold">
+      <button id="tabGameBtn" onclick="switchTab('game')" class="flex-1 py-2 rounded-xl text-emerald-700 bg-white shadow-sm transition-all duration-200 text-center">
+        🏸 สรุปก๊วน
+      </button>
+      <button id="tabMatchBtn" onclick="switchTab('match')" class="flex-1 py-2 rounded-xl text-slate-500 hover:text-slate-800 transition-all duration-200 text-center">
+        ⚔️ จัดคู่
+      </button>
+      <button id="tabStatsBtn" onclick="switchTab('stats')" class="flex-1 py-2 rounded-xl text-slate-500 hover:text-slate-800 transition-all duration-200 text-center">
+        📊 ประวัติ
+      </button>
+      <button id="tabMemberBtn" onclick="switchTab('member')" class="flex-1 py-2 rounded-xl text-slate-500 hover:text-slate-800 transition-all duration-200 text-center">
+        👥 สมาชิก (<span id="tabMemberCount">0</span>)
+      </button>
+    </div>
+
+    <div class="p-5 space-y-6">
+
+      <!-- ==================== PAGE 1: หน้าจัดก๊วน & แสดงผล ==================== -->
+      <div id="pageGame" class="space-y-6">
+
+        <!-- Section 1: เลือกวันที่/เวลา (Read Only) -->
+        <div class="bg-slate-50/60 p-4 rounded-2xl border border-slate-200/60 space-y-3">
+          <div class="flex justify-between items-center pb-2 border-b border-slate-200/50">
+            <label class="font-medium text-slate-600 text-xs flex items-center gap-1">📅 วันที่ & เวลา:</label>
+            <input type="datetime-local" id="recordDate" disabled class="border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-100 outline-none">
+          </div>
+        </div>
+
+        <!-- Section 2: จำนวนลูกแบดคงเหลือ -->
+        <div class="bg-slate-50/60 p-4 rounded-2xl border border-slate-200/60 space-y-3">
+          <div class="flex justify-between items-center">
+            <h2 class="font-medium text-slate-700 text-xs tracking-wide uppercase">สต็อกลูกแบด</h2>
+            <div class="flex items-center gap-1.5 text-xs text-slate-500">
+              <span>สต็อกรวม:</span>
+              <span id="totalStockDisplay" class="font-bold text-slate-700">12</span>
+              <span>ลูก</span>
+            </div>
+          </div>
+
+          <div id="stockBadge" class="flex justify-between items-center p-3 rounded-xl bg-emerald-50/80 border border-emerald-100 text-emerald-900 transition-all">
+            <div class="text-xs">
+              ใช้ไปแล้ว: <strong id="usedCount" class="text-sm font-semibold">0</strong> ลูก
+            </div>
+            <div class="text-xs font-medium">
+              คงเหลือ: <span id="remainingCount" class="text-base font-bold text-emerald-700">12</span> ลูก
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: รายชื่อผู้เล่น สรุปการชำระเงิน & รายชื่อ -->
+        <div class="space-y-3">
+          <div class="flex justify-between items-center">
+            <h2 class="font-medium text-slate-700 text-xs tracking-wide uppercase">รายชื่อผู้เล่น (<span id="playerCount" class="text-emerald-600 font-bold">0</span> คน)</h2>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-emerald-50/60 border border-emerald-100 p-3 rounded-2xl text-center space-y-0.5">
+              <div class="text-emerald-800 text-[11px] font-medium">✅ จ่ายแล้ว (<span id="paidCount">0</span>)</div>
+              <div class="text-base font-bold text-emerald-600"><span id="paidAmount">0</span> <span class="text-[10px] text-slate-500 font-normal">บาท</span></div>
+            </div>
+            <div class="bg-rose-50/60 border border-rose-100 p-3 rounded-2xl text-center space-y-0.5">
+              <div class="text-rose-800 text-[11px] font-medium">⏳ ยังไม่จ่าย (<span id="unpaidCount">0</span>)</div>
+              <div class="text-base font-bold text-rose-500"><span id="unpaidAmount">0</span> <span class="text-[10px] text-slate-500 font-normal">บาท</span></div>
+            </div>
+          </div>
+
+          <div class="flex bg-slate-100/80 p-1 rounded-xl gap-1 text-[11px] font-medium border border-slate-200/50">
+            <button id="filterAllBtn" onclick="setPlayerFilter('all')" class="flex-1 py-1 rounded-lg bg-white text-slate-800 shadow-sm font-semibold">ทั้งหมด</button>
+            <button id="filterUnpaidBtn" onclick="setPlayerFilter('unpaid')" class="flex-1 py-1 rounded-lg text-slate-500 hover:bg-white/50">⏳ ยังไม่จ่าย</button>
+            <button id="filterPaidBtn" onclick="setPlayerFilter('paid')" class="flex-1 py-1 rounded-lg text-slate-500 hover:bg-white/50">✅ จ่ายแล้ว</button>
+          </div>
+          
+          <ul id="playerList" class="divide-y divide-slate-100 border border-slate-200/70 rounded-2xl overflow-hidden bg-white shadow-sm">
+            <li class="p-4 text-center text-slate-400 text-xs">ยังไม่มีผู้ลงชื่อ</li>
+          </ul>
+        </div>
+
+        <!-- Section 4: สรุปยอดรวมค่าลูกทั้งหมด -->
+        <div class="bg-gradient-to-b from-emerald-50/50 to-teal-50/50 border border-emerald-100 rounded-2xl p-4 text-center space-y-3">
+          <div>
+            <div class="text-xs text-slate-500 font-medium">ยอดรวมค่าลูกทั้งหมดที่ต้องเก็บ</div>
+            <div class="text-2xl font-bold text-emerald-700 mt-0.5"><span id="totalCost">0</span> <span class="text-xs font-normal text-slate-500">บาท</span></div>
+            <p class="text-[11px] text-slate-400 mt-1">* คิดค่าลูก <span id="shuttlePriceLabel">100</span> บ./ลูก (หาร 4 คน = <strong id="perGameLabel" class="text-emerald-600">25</strong> บ./เกม/คน)</p>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ==================== PAGE 2: หน้าจัดคู่แข่งขัน (5 สนาม) ==================== -->
+      <div id="pageMatch" class="space-y-4 hidden">
+        
+        <!-- แถบเลือกสนาม 1 - 5 -->
+        <div class="flex bg-slate-100/80 p-1 rounded-xl gap-1 text-xs font-medium border border-slate-200/50">
+          <button id="courtTab1" onclick="switchCourt(1)" class="flex-1 py-1.5 rounded-lg bg-emerald-600 text-white shadow-sm transition">สนาม 1</button>
+          <button id="courtTab2" onclick="switchCourt(2)" class="flex-1 py-1.5 rounded-lg text-slate-600 hover:bg-white/50 transition">สนาม 2</button>
+          <button id="courtTab3" onclick="switchCourt(3)" class="flex-1 py-1.5 rounded-lg text-slate-600 hover:bg-white/50 transition">สนาม 3</button>
+          <button id="courtTab4" onclick="switchCourt(4)" class="flex-1 py-1.5 rounded-lg text-slate-600 hover:bg-white/50 transition">สนาม 4</button>
+          <button id="courtTab5" onclick="switchCourt(5)" class="flex-1 py-1.5 rounded-lg text-slate-600 hover:bg-white/50 transition">สนาม 5</button>
+        </div>
+
+        <div class="flex justify-between items-center flex-wrap gap-1">
+          <h2 class="font-semibold text-slate-700 text-xs tracking-wide uppercase flex items-center gap-1">
+            ⚔️ <span id="currentCourtTitle">สนามแข่งขัน - สนาม 1</span>
+          </h2>
+        </div>
+
+        <!-- สนามแข่งขัน (Read Only) -->
+        <div class="bg-emerald-900 text-white p-4 rounded-2xl shadow-sm border border-emerald-800 space-y-3">
+          <div class="flex justify-between items-center">
+            <div class="text-[10px] font-bold tracking-widest text-emerald-300 uppercase">-- COURT <span id="courtNumberBadge">1</span> --</div>
+            <div id="courtStatusBadge" class="text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-800 text-emerald-200 border border-emerald-700">
+              ⏳ กำลังแข่งขัน / รอดำเนินการ
+            </div>
+          </div>
+          
+          <div class="grid grid-cols-2 gap-3 text-slate-800">
+            <!-- ฝั่ง A -->
+            <div id="cardTeamA" class="bg-white p-3 rounded-xl space-y-2 text-center border-2 border-sky-200 shadow-sm transition-all">
+              <div class="flex justify-between items-center">
+                <span class="text-[11px] font-semibold text-sky-700">🟦 ทีมฝั่ง A</span>
+                <span id="badgeTeamA" class="text-[9px] font-bold px-1.5 py-0.2 rounded hidden"></span>
+              </div>
+
+              <div class="flex justify-center items-center gap-3 py-2 bg-sky-50/50 rounded-lg border border-sky-100">
+                <div class="flex flex-col items-center">
+                  <div id="avatarTeamA1" class="w-10 h-10 rounded-full border-2 border-sky-400 bg-slate-100 flex items-center justify-center text-xs overflow-hidden shadow-2xs">
+                    <span>👤</span>
+                  </div>
+                  <span id="labelTeamA1" class="text-[10px] font-bold text-slate-700 mt-1 truncate max-w-[60px]">-</span>
+                </div>
+                <span class="text-xs text-slate-300 font-bold">+</span>
+                <div class="flex flex-col items-center">
+                  <div id="avatarTeamA2" class="w-10 h-10 rounded-full border-2 border-sky-400 bg-slate-100 flex items-center justify-center text-xs overflow-hidden shadow-2xs">
+                    <span>👤</span>
+                  </div>
+                  <span id="labelTeamA2" class="text-[10px] font-bold text-slate-700 mt-1 truncate max-w-[60px]">-</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- ฝั่ง B -->
+            <div id="cardTeamB" class="bg-white p-3 rounded-xl space-y-2 text-center border-2 border-rose-200 shadow-sm transition-all">
+              <div class="flex justify-between items-center">
+                <span class="text-[11px] font-semibold text-rose-700">🟥 ทีมฝั่ง B</span>
+                <span id="badgeTeamB" class="text-[9px] font-bold px-1.5 py-0.2 rounded hidden"></span>
+              </div>
+
+              <div class="flex justify-center items-center gap-3 py-2 bg-rose-50/50 rounded-lg border border-rose-100">
+                <div class="flex flex-col items-center">
+                  <div id="avatarTeamB1" class="w-10 h-10 rounded-full border-2 border-rose-400 bg-slate-100 flex items-center justify-center text-xs overflow-hidden shadow-2xs">
+                    <span>👤</span>
+                  </div>
+                  <span id="labelTeamB1" class="text-[10px] font-bold text-slate-700 mt-1 truncate max-w-[60px]">-</span>
+                </div>
+                <span class="text-xs text-slate-300 font-bold">+</span>
+                <div class="flex flex-col items-center">
+                  <div id="avatarTeamB2" class="w-10 h-10 rounded-full border-2 border-rose-400 bg-slate-100 flex items-center justify-center text-xs overflow-hidden shadow-2xs">
+                    <span>👤</span>
+                  </div>
+                  <span id="labelTeamB2" class="text-[10px] font-bold text-slate-700 mt-1 truncate max-w-[60px]">-</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- สถานะรวม 5 สนาม -->
+        <div class="bg-slate-50/60 p-3 rounded-2xl border border-slate-200/60 text-xs space-y-2">
+          <div class="font-medium text-slate-700 text-[11px]">📌 สถานะการแข่งขันทั้ง 5 สนาม:</div>
+          <div id="courtsOverview" class="grid grid-cols-1 gap-1.5 text-[11px] text-slate-600">
+            <!-- Render Overview -->
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== PAGE 3: หน้าสถิติ & ประวัติย้อนหลัง ==================== -->
+      <div id="pageStats" class="space-y-6 hidden">
+        
+        <details class="bg-slate-900 text-white rounded-2xl p-3.5 shadow-md border border-slate-800 group transition-all" open>
+          <summary class="cursor-pointer list-none flex justify-between items-center outline-none">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold text-emerald-400">📊 สรุปภาพรวมรายวัน</span>
+              <span id="summaryDateBadge" class="text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded font-mono border border-slate-700">
+                -
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5 text-[10px] text-slate-400">
+              <span class="group-open:hidden text-emerald-400 font-medium">กดดูรายละเอียด</span>
+              <span class="text-[9px] transition-transform group-open:rotate-180">▼</span>
+            </div>
+          </summary>
+
+          <div class="mt-3 pt-3 border-t border-slate-800 space-y-3">
+            <div class="flex items-center justify-between bg-slate-800/80 p-2 rounded-xl border border-slate-700/80">
+              <label for="statsFilterDate" class="text-[10px] text-slate-300 font-medium">📅 เลือกวันที่ต้องการดูภาพรวม:</label>
+              <input type="date" id="statsFilterDate" onchange="updateDailyExecutiveSummary()" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-semibold text-emerald-400 outline-none focus:ring-1 focus:ring-emerald-400">
+            </div>
+
+            <!-- ซ่อน/ปิดการมองเห็นช่องรายรับรวมทั้งหมดตรงนี้ -->
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-slate-800/60 p-2 rounded-xl border border-slate-700/60 space-y-0.5">
+                <span class="text-slate-400 text-[9px]">🏸 ใช้ลูกแบดทั้งหมด</span>
+                <div class="text-xs font-semibold text-amber-300"><span id="dailyShuttleUsed">0</span> ลูก</div>
+              </div>
+              <div class="bg-slate-800/60 p-2 rounded-xl border border-slate-700/60 space-y-0.5">
+                <span class="text-slate-400 text-[9px]">⚔️ รวมจำนวนเกม</span>
+                <div class="text-xs font-semibold text-indigo-300"><span id="dailyTotalGames">0</span> เกม</div>
+              </div>
+            </div>
+
+            <div class="pt-1 flex justify-between items-center text-[10px] text-slate-400 border-t border-slate-800/80">
+              <span>ผู้เล่นทั้งหมด: <strong id="dailyPlayerTotal" class="text-slate-200">0</strong> คน</span>
+            </div>
+          </div>
+        </details>
+
+        <div class="space-y-3">
+          <div class="flex justify-between items-center flex-wrap gap-1">
+            <h3 class="font-medium text-xs text-slate-700 uppercase tracking-wide">📊 ประวัติสรุปย้อนหลัง</h3>
+          </div>
+
+          <div id="historyList" class="space-y-2 max-h-96 overflow-y-auto pr-1">
+            <p class="text-center text-xs text-slate-400 py-3">ยังไม่มีข้อมูลประวัติบันทึก</p>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ==================== PAGE 4: หน้าสมาชิก & ตาราง Win Rate ==================== -->
+      <div id="pageMember" class="space-y-5 hidden">
+        <div class="space-y-3 pt-1">
+          <div class="flex justify-between items-center">
+            <h2 class="font-medium text-slate-700 text-xs tracking-wide uppercase">🏆 อันดับ Win Rate & สมาชิก (<span id="memberCount" class="text-emerald-600 font-bold">0</span>)</h2>
+          </div>
+
+          <div class="relative">
+            <input type="text" id="memberSearchInput" oninput="renderMembers()" placeholder="🔍 ค้นหาสมาชิกจากชื่อ..." class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-emerald-400 bg-white">
+          </div>
+
+          <ul id="memberList" class="divide-y divide-slate-100 border border-slate-200/70 rounded-2xl overflow-hidden bg-white shadow-sm max-h-[500px] overflow-y-auto">
+            <li class="p-4 text-center text-slate-400 text-xs">ยังไม่มีสมาชิกในระบบ</li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 1: ชำระเงินผ่าน QR CODE (Viewer Mode) ==================== -->
+  <div id="paymentModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-xl relative border border-slate-100">
+      
+      <button onclick="closePaymentModal()" class="absolute top-3.5 right-3.5 text-slate-400 hover:text-slate-600 w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-xs font-bold">
+        ✕
+      </button>
+
+      <div class="text-center space-y-1">
+        <h3 class="text-base font-bold text-slate-800">💳 สแกน QR Code ชำระเงิน</h3>
+        <p id="paymentTargetInfo" class="text-xs text-amber-600 font-medium hidden"></p>
+        <p class="text-[11px] text-slate-400">เปิดแอปธนาคารแล้วสแกน QR Code ด้านล่างได้เลย</p>
+      </div>
+
+      <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/60 flex flex-col items-center justify-center space-y-3">
+        <div class="w-52 h-52 bg-white p-2 rounded-2xl shadow-sm border border-slate-200/80 flex items-center justify-center overflow-hidden relative">
+          <img id="qrCodeImg" src="" alt="PromptPay QR Code" class="w-full h-full object-contain hidden">
+          <div id="qrPlaceholder" class="text-center p-3 text-slate-400 text-xs">
+            🖼️ ยังไม่ได้แนบรูป QR Code
+          </div>
+        </div>
+
+        <div class="text-[11px] text-slate-500 text-center font-medium">
+          ยอดเงินชำระ: <strong id="qrAmountDisplay" class="text-emerald-600 text-sm font-bold">0</strong> บาท
+        </div>
+      </div>
+
+      <div class="bg-sky-50/50 border border-sky-100 rounded-2xl p-3 text-xs space-y-1.5 text-slate-700">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-slate-500 shrink-0 font-medium text-[11px]">พร้อมเพย์:</span>
+          <span id="promptpayNoDisplay" class="font-semibold text-sky-900">-</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-slate-500 shrink-0 font-medium text-[11px]">ชื่อบัญชี:</span>
+          <span id="accountNameDisplay" class="font-semibold text-slate-800">-</span>
+        </div>
+      </div>
+
+      <button onclick="closePaymentModal()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-medium py-2.5 rounded-xl text-xs transition shadow-sm">
+        ปิดหน้าต่าง
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: แสดงสถิติและประวัติส่วนบุคคลขนาดย่อย ==================== -->
+  <div id="memberProfileModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-xs w-full p-5 space-y-4 shadow-xl relative border border-slate-100 max-h-[85vh] overflow-y-auto">
+      
+      <button onclick="closeMemberProfileModal()" class="absolute top-3.5 right-3.5 text-slate-400 hover:text-slate-600 w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-xs font-bold z-10">
+        ✕
+      </button>
+
+      <div class="flex flex-col items-center text-center space-y-2 pt-1">
+        <div class="relative">
+          <div id="profileModalAvatarContainer" class="w-20 h-20 rounded-full overflow-hidden bg-slate-100 border-2 border-emerald-500 shadow-md flex items-center justify-center">
+          </div>
+          <div id="profileModalLevelBadge" class="absolute -bottom-1 -right-1">
+          </div>
+        </div>
+
+        <div>
+          <h3 id="profileModalName" class="text-base font-bold text-slate-800"></h3>
+          <div id="profileModalCourtStatus" class="mt-1">
+          </div>
+        </div>
+      </div>
+
+      <div id="profileModalWinRateCard" class="p-3 rounded-2xl border text-center space-y-0.5 shadow-2xs">
+        <div class="text-[10px] font-medium tracking-wide uppercase opacity-80">Win Rate สถิติรวม</div>
+        <div class="text-2xl font-black"><span id="profileModalWinRate">0.0</span>%</div>
+        <div class="text-[10px] font-medium opacity-80">เล่นไปทั้งหมด <span id="profileModalTotalGames">0</span> เกม (ตลอดกาล)</div>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="text-[11px] font-semibold text-slate-700 flex justify-between items-center">
+          <span>📊 สถิติการแข่งขันสะสม</span>
+          <span class="text-[10px] font-normal text-slate-400">วันนี้เล่นไป <strong id="profileModalTodayGames" class="text-emerald-600 font-bold">0</strong> เกม</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 text-center text-xs">
+          <div class="bg-emerald-50 border border-emerald-100 p-2 rounded-xl">
+            <div class="text-[10px] text-emerald-800 font-medium">ชนะ</div>
+            <div id="profileModalWin" class="font-bold text-emerald-600 text-sm">0</div>
+          </div>
+          <div class="bg-amber-50 border border-amber-100 p-2 rounded-xl">
+            <div class="text-[10px] text-amber-800 font-medium">เสมอ</div>
+            <div id="profileModalDraw" class="font-bold text-amber-600 text-sm">0</div>
+          </div>
+          <div class="bg-rose-50 border border-rose-100 p-2 rounded-xl">
+            <div class="text-[10px] text-rose-800 font-medium">แพ้</div>
+            <div id="profileModalLose" class="font-bold text-rose-600 text-sm">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-1.5 pt-1">
+        <div class="text-[11px] font-semibold text-slate-700">📜 ประวัติกิจกรรมในก๊วนวันนี้</div>
+        <div id="profileModalLogs" class="bg-slate-50 p-2.5 rounded-xl border border-slate-100 space-y-1.5 max-h-36 overflow-y-auto text-[10px] text-slate-600">
+          <p class="text-center text-slate-400 py-2">ยังไม่มีประวัติกิจกรรมในวันนี้</p>
+        </div>
+      </div>
+
+      <button onclick="closeMemberProfileModal()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-medium py-2 rounded-xl text-xs transition shadow-sm">
+        ปิดหน้าต่าง
+      </button>
+
+    </div>
+  </div>
+
+  <script>
+    // ==================== Firebase Init ====================
+    const firebaseConfig = {
+      apiKey: "AIzaSyDEPbMSRG1bUIWuYn_mF2ZnfJb1WCr4nPI",
+      authDomain: "angthongbadmintonv3.firebaseapp.com",
+      projectId: "angthongbadmintonv3",
+      storageBucket: "angthongbadmintonv3.firebasestorage.app",
+      messagingSenderId: "627020294948",
+      appId: "1:627020294948:web:d4f3d889700d773c2921b1",
+      measurementId: "G-PVYFT285FD"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    const sessionDocRef = db.collection('sessionState').doc('current');
+    const settingsDocRef = db.collection('settings').doc('promptpay');
+    const membersColRef = db.collection('members');
+    const historyColRef = db.collection('history');
+
+    let players = [];
+    let historyRecords = [];
+    let members = [];
+    let promptpayData = { promptpayNo: '', accountName: '', customQR: '' };
+
+    const defaultCourtsData = {
+      1: { teamA1: '', teamA2: '', teamB1: '', teamB2: '', lastResult: null },
+      2: { teamA1: '', teamA2: '', teamB1: '', teamB2: '', lastResult: null },
+      3: { teamA1: '', teamA2: '', teamB1: '', teamB2: '', lastResult: null },
+      4: { teamA1: '', teamA2: '', teamB1: '', teamB2: '', lastResult: null },
+      5: { teamA1: '', teamA2: '', teamB1: '', teamB2: '', lastResult: null }
+    };
+    let courtsData = JSON.parse(JSON.stringify(defaultCourtsData));
+    let activeCourtNumber = 1;
+    let currentFilter = 'all';
+
+    const shuttlePrice = 100;              
+    const playersPerShuttle = 4;           
+    const costPerPersonPerGame = shuttlePrice / playersPerShuttle; 
+
+    document.addEventListener('DOMContentLoaded', () => {
+      setCurrentDateTime();
+      initFirebaseListeners();
+    });
+
+    function initFirebaseListeners() {
+      // สถานะก๊วนวันนี้ (ผู้เล่น/สนาม/สต็อก) - real-time
+      sessionDocRef.onSnapshot((doc) => {
+        const data = doc.exists ? doc.data() : {};
+        players = data.players || [];
+        courtsData = data.courtsData || JSON.parse(JSON.stringify(defaultCourtsData));
+        const stock = (data.totalStock !== undefined && data.totalStock !== null) ? data.totalStock : 12;
+        document.getElementById('totalStockDisplay').innerText = stock;
+
+        calculate();
+        loadCourtDataToUI(activeCourtNumber);
+        renderCourtsOverview();
+      }, (err) => console.error('Session sync error:', err));
+
+      // สมาชิกทั้งหมด - real-time
+      membersColRef.onSnapshot((snap) => {
+        members = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderMembers();
+      }, (err) => console.error('Members sync error:', err));
+
+      // ประวัติย้อนหลัง - real-time เรียงล่าสุดก่อน
+      historyColRef.orderBy('date', 'desc').onSnapshot((snap) => {
+        historyRecords = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderHistory();
+        updateDailyExecutiveSummary();
+      }, (err) => console.error('History sync error:', err));
+
+      // การตั้งค่าพร้อมเพย์ + QR - real-time
+      settingsDocRef.onSnapshot((doc) => {
+        promptpayData = doc.exists ? doc.data() : {};
+        document.getElementById('promptpayNoDisplay').innerText = promptpayData.promptpayNo || '-';
+        document.getElementById('accountNameDisplay').innerText = promptpayData.accountName || '-';
+        window.__customQR = promptpayData.customQR || '';
+        updateQRCodeImage();
+      }, (err) => console.error('Settings sync error:', err));
+    }
+
+    function getPlayerCurrentCourt(playerName) {
+      if (!playerName) return null;
+      for (let c = 1; c <= 5; c++) {
+        const data = courtsData[c];
+        if (data && (data.teamA1 === playerName || data.teamA2 === playerName || data.teamB1 === playerName || data.teamB2 === playerName)) {
+          return c;
+        }
+      }
+      return null;
+    }
+
+    function getMemberAvatarHtml(avatarBase64, name = '', sizeClass = 'w-9 h-9') {
+      if (avatarBase64) {
+        return `<img src="${avatarBase64}" class="${sizeClass} rounded-full object-cover border border-slate-200 shadow-2xs shrink-0 cursor-pointer" onclick="openMemberProfileModal('${name}')" alt="${name}">`;
+      }
+      return `<div onclick="openMemberProfileModal('${name}')" class="${sizeClass} rounded-full bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold flex items-center justify-center text-xs shrink-0 cursor-pointer">${name ? name.substring(0, 1).toUpperCase() : '👤'}</div>`;
+    }
+
+    let currentQRAmount = 0;
+
+    function updateQRCodeImage() {
+      document.getElementById('qrAmountDisplay').innerText = currentQRAmount.toLocaleString();
+
+      const savedCustomQR = window.__customQR || '';
+      const ppNo = promptpayData.promptpayNo || '';
+      
+      const qrImg = document.getElementById('qrCodeImg');
+      const placeholder = document.getElementById('qrPlaceholder');
+
+      if (savedCustomQR) {
+        qrImg.src = savedCustomQR;
+        qrImg.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+      } else if (ppNo) {
+        qrImg.src = currentQRAmount > 0 ? `https://promptpay.io/${ppNo}/${currentQRAmount}.png` : `https://promptpay.io/${ppNo}.png`;
+        qrImg.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+      } else {
+        qrImg.src = '';
+        qrImg.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+      }
+    }
+
+    function openPaymentModal(playerName, amount) {
+      const targetInfoEl = document.getElementById('paymentTargetInfo');
+      
+      if (playerName && amount) {
+        currentQRAmount = amount;
+        targetInfoEl.innerText = `👤 คุณ ${playerName} (ยอดที่ต้องชำระ: ${amount} บาท)`;
+        targetInfoEl.classList.remove('hidden');
+      } else {
+        const totalCostText = document.getElementById('totalCost').innerText.replace(/,/g, '');
+        currentQRAmount = parseInt(totalCostText) || 0;
+        targetInfoEl.classList.add('hidden');
+      }
+
+      updateQRCodeImage();
+      document.getElementById('paymentModal').classList.remove('hidden');
+    }
+
+    function closePaymentModal() {
+      document.getElementById('paymentModal').classList.add('hidden');
+    }
+
+    function openMemberProfileModal(memberName) {
+      const memberObj = members.find(m => (typeof m === 'string' ? m : m.name) === memberName);
+      const activePlayerObj = players.find(p => p.name === memberName);
+
+      const mName = memberName;
+      const mLevel = getPlayerLevelByName(memberName);
+      const mAvatar = activePlayerObj?.avatar || getMemberAvatarByName(memberName);
+
+      const avatarContainer = document.getElementById('profileModalAvatarContainer');
+      if (mAvatar) {
+        avatarContainer.innerHTML = `<img src="${mAvatar}" class="w-full h-full object-cover" alt="${mName}">`;
+      } else {
+        avatarContainer.innerHTML = `<span class="text-slate-400 text-3xl font-bold">${mName.substring(0, 1).toUpperCase()}</span>`;
+      }
+
+      document.getElementById('profileModalName').innerText = mName;
+      document.getElementById('profileModalLevelBadge').innerHTML = getLevelBadgeHtml(mLevel);
+
+      const currentCourt = getPlayerCurrentCourt(mName);
+      const courtStatusEl = document.getElementById('profileModalCourtStatus');
+      if (currentCourt) {
+        courtStatusEl.innerHTML = `
+          <span class="inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] px-2.5 py-0.5 rounded-full font-bold animate-pulse">
+            <span class="w-2 h-2 rounded-full bg-emerald-600"></span> กำลังแข่งขันอยู่นี้ (สนาม ${currentCourt})
+          </span>`;
+      } else {
+        courtStatusEl.innerHTML = `<span class="text-[10px] text-slate-400">💤 สแตนด์บายพักสนาม</span>`;
+      }
+
+      const win = (memberObj && typeof memberObj === 'object') ? (memberObj.win || 0) : 0;
+      const lose = (memberObj && typeof memberObj === 'object') ? (memberObj.lose || 0) : 0;
+      const draw = (memberObj && typeof memberObj === 'object') ? (memberObj.draw || 0) : 0;
+      const totalPlayed = win + lose + draw;
+      const winRate = totalPlayed > 0 ? ((win / totalPlayed) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('profileModalWin').innerText = win;
+      document.getElementById('profileModalDraw').innerText = draw;
+      document.getElementById('profileModalLose').innerText = lose;
+      document.getElementById('profileModalWinRate').innerText = winRate;
+      document.getElementById('profileModalTotalGames').innerText = totalPlayed;
+
+      const winRateCard = document.getElementById('profileModalWinRateCard');
+      const winRateVal = parseFloat(winRate);
+      if (winRateVal >= 70) {
+        winRateCard.className = "p-3 rounded-2xl border text-center space-y-0.5 shadow-2xs bg-rose-500 text-white border-rose-600";
+      } else if (winRateVal >= 50) {
+        winRateCard.className = "p-3 rounded-2xl border text-center space-y-0.5 shadow-2xs bg-emerald-600 text-white border-emerald-700";
+      } else if (totalPlayed > 0) {
+        winRateCard.className = "p-3 rounded-2xl border text-center space-y-0.5 shadow-2xs bg-sky-500 text-white border-sky-600";
+      } else {
+        winRateCard.className = "p-3 rounded-2xl border text-center space-y-0.5 shadow-2xs bg-slate-100 text-slate-600 border-slate-200";
+      }
+
+      const todayGames = activePlayerObj ? activePlayerObj.games : 0;
+      document.getElementById('profileModalTodayGames').innerText = todayGames;
+
+      const logsEl = document.getElementById('profileModalLogs');
+      if (activePlayerObj && activePlayerObj.logs && activePlayerObj.logs.length > 0) {
+        logsEl.innerHTML = activePlayerObj.logs.slice().reverse().map(log => `
+          <div class="border-b border-slate-200/60 pb-1 flex items-start gap-1">
+            <span class="text-emerald-600 font-bold shrink-0">•</span>
+            <span>${log.text}</span>
+          </div>
+        `).join('');
+      } else {
+        logsEl.innerHTML = '<p class="text-center text-slate-400 py-2">ยังไม่มีประวัติกิจกรรมในวันนี้</p>';
+      }
+
+      document.getElementById('memberProfileModal').classList.remove('hidden');
+    }
+
+    function closeMemberProfileModal() {
+      document.getElementById('memberProfileModal').classList.add('hidden');
+    }
+
+    function getLevelBadgeHtml(level) {
+      const lvl = level || 'BG';
+      let colorClass = 'bg-emerald-50 text-emerald-700 border-emerald-200'; 
+      if (lvl === 'N') colorClass = 'bg-sky-50 text-sky-700 border-sky-200';
+      if (lvl === 'S') colorClass = 'bg-amber-50 text-amber-700 border-amber-200';
+      if (lvl === 'P') colorClass = 'bg-rose-50 text-rose-700 border-rose-200';
+
+      return `<span class="text-[9px] px-1.5 py-0.2 rounded border font-semibold ${colorClass}">${lvl}</span>`;
+    }
+
+    function getPlayerLevelByName(name) {
+      const player = players.find(p => p.name === name);
+      if (player) return player.level || 'BG';
+      const member = members.find(m => (typeof m === 'string' ? m : m.name) === name);
+      if (member) return typeof member === 'string' ? 'BG' : (member.level || 'BG');
+      return 'BG';
+    }
+
+    function getMemberAvatarByName(name) {
+      const member = members.find(m => (typeof m === 'string' ? m : m.name) === name);
+      if (member && typeof member === 'object') return member.avatar || '';
+      return '';
+    }
+
+    function setPlayerFilter(filter) {
+      currentFilter = filter;
+      const btnAll = document.getElementById('filterAllBtn');
+      const btnUnpaid = document.getElementById('filterUnpaidBtn');
+      const btnPaid = document.getElementById('filterPaidBtn');
+
+      const activeClass = "flex-1 py-1 rounded-lg bg-white text-slate-800 shadow-sm font-semibold";
+      const inactiveClass = "flex-1 py-1 rounded-lg text-slate-500 hover:bg-white/50";
+
+      btnAll.className = inactiveClass;
+      btnUnpaid.className = inactiveClass;
+      btnPaid.className = inactiveClass;
+
+      if (filter === 'all') btnAll.className = activeClass;
+      if (filter === 'unpaid') btnUnpaid.className = activeClass;
+      if (filter === 'paid') btnPaid.className = activeClass;
+
+      calculate();
+    }
+
+    function switchTab(tab) {
+      const pageGame = document.getElementById('pageGame');
+      const pageMatch = document.getElementById('pageMatch');
+      const pageStats = document.getElementById('pageStats');
+      const pageMember = document.getElementById('pageMember');
+
+      const tabGameBtn = document.getElementById('tabGameBtn');
+      const tabMatchBtn = document.getElementById('tabMatchBtn');
+      const tabStatsBtn = document.getElementById('tabStatsBtn');
+      const tabMemberBtn = document.getElementById('tabMemberBtn');
+
+      const activeClass = "flex-1 py-2 rounded-xl text-emerald-700 bg-white shadow-sm transition-all duration-200 text-center font-semibold";
+      const inactiveClass = "flex-1 py-2 rounded-xl text-slate-500 hover:text-slate-800 transition-all duration-200 text-center font-medium";
+
+      pageGame.classList.add('hidden');
+      pageMatch.classList.add('hidden');
+      pageStats.classList.add('hidden');
+      pageMember.classList.add('hidden');
+
+      tabGameBtn.className = inactiveClass;
+      tabMatchBtn.className = inactiveClass;
+      tabStatsBtn.className = inactiveClass;
+      tabMemberBtn.className = inactiveClass;
+
+      if (tab === 'game') {
+        pageGame.classList.remove('hidden');
+        tabGameBtn.className = activeClass;
+        calculate();
+      } else if (tab === 'match') {
+        pageMatch.classList.remove('hidden');
+        tabMatchBtn.className = activeClass;
+        switchCourt(activeCourtNumber);
+      } else if (tab === 'stats') {
+        pageStats.classList.remove('hidden');
+        tabStatsBtn.className = activeClass;
+        updateDailyExecutiveSummary();
+        renderHistory();
+      } else if (tab === 'member') {
+        pageMember.classList.remove('hidden');
+        tabMemberBtn.className = activeClass;
+        renderMembers();
+      }
+    }
+
+    function setCurrentDateTime() {
+      const now = new Date();
+      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+      const isoStr = now.toISOString().slice(0, 16);
+      document.getElementById('recordDate').value = isoStr;
+      document.getElementById('statsFilterDate').value = isoStr.split('T')[0];
+    }
+
+    function formatDateTimeString(dateTimeStr) {
+      if (!dateTimeStr) return '';
+      const d = new Date(dateTimeStr);
+      const dateFormatted = d.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' });
+      const timeFormatted = d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+      return `${dateFormatted} เวลา ${timeFormatted} น.`;
+    }
+
+    function calculate() {
+      document.getElementById('shuttlePriceLabel').innerText = shuttlePrice;
+      document.getElementById('perGameLabel').innerText = costPerPersonPerGame;
+
+      const totalPlayerGames = players.reduce((sum, p) => sum + p.games, 0);
+      const usedShuttlecocks = (totalPlayerGames / playersPerShuttle);
+      document.getElementById('usedCount').innerText = Number.isInteger(usedShuttlecocks) ? usedShuttlecocks : usedShuttlecocks.toFixed(1);
+
+      const totalStock = parseInt(document.getElementById('totalStockDisplay').innerText) || 0;
+      const remaining = Math.max(0, totalStock - Math.ceil(usedShuttlecocks));
+      document.getElementById('remainingCount').innerText = remaining;
+
+      const stockBadge = document.getElementById('stockBadge');
+      if (remaining <= 2) {
+        stockBadge.className = "flex justify-between items-center p-3 rounded-xl bg-rose-50/80 border border-rose-100 text-rose-900 transition-all";
+      } else if (remaining <= 5) {
+        stockBadge.className = "flex justify-between items-center p-3 rounded-xl bg-amber-50/80 border border-amber-100 text-amber-900 transition-all";
+      } else {
+        stockBadge.className = "flex justify-between items-center p-3 rounded-xl bg-emerald-50/80 border border-emerald-100 text-emerald-900 transition-all";
+      }
+
+      const totalCost = totalPlayerGames * costPerPersonPerGame;
+      document.getElementById('totalCost').innerText = Math.ceil(totalCost).toLocaleString();
+      document.getElementById('playerCount').innerText = players.length;
+
+      let paidCount = 0;
+      let unpaidCount = 0;
+      let paidAmount = 0;
+      let unpaidAmount = 0;
+
+      players.forEach(p => {
+        const pCost = Math.ceil(p.games * costPerPersonPerGame);
+        if (p.paid) {
+          paidCount++;
+          paidAmount += pCost;
+        } else if (pCost > 0) {
+          unpaidCount++;
+          unpaidAmount += pCost;
+        }
+      });
+
+      document.getElementById('paidCount').innerText = paidCount;
+      document.getElementById('paidAmount').innerText = paidAmount.toLocaleString();
+      document.getElementById('unpaidCount').innerText = unpaidCount;
+      document.getElementById('unpaidAmount').innerText = unpaidAmount.toLocaleString();
+
+      let filteredPlayers = players.map((p, originalIndex) => ({ ...p, originalIndex }));
+      if (currentFilter === 'unpaid') {
+        filteredPlayers = filteredPlayers.filter(p => !p.paid && Math.ceil(p.games * costPerPersonPerGame) > 0);
+      } else if (currentFilter === 'paid') {
+        filteredPlayers = filteredPlayers.filter(p => p.paid);
+      }
+
+      const listEl = document.getElementById('playerList');
+      if (filteredPlayers.length === 0) {
+        listEl.innerHTML = '<li class="p-4 text-center text-slate-400 text-xs">ไม่พบรายชื่อในเงื่อนไขนี้</li>';
+      } else {
+        listEl.innerHTML = filteredPlayers.map(p => {
+          const index = p.originalIndex;
+          const pCost = Math.ceil(p.games * costPerPersonPerGame);
+          const pAvatar = p.avatar || getMemberAvatarByName(p.name);
+          const currentCourt = getPlayerCurrentCourt(p.name);
+
+          const playingBadge = currentCourt ? `
+            <span class="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] px-2 py-0.5 rounded-full font-bold animate-pulse">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> 🏸 สนาม ${currentCourt}
+            </span>
+          ` : '';
+
+          const logsHtml = (p.showLogs && p.logs && p.logs.length > 0) ? `
+            <div class="mt-2 pt-2 border-t border-slate-100 space-y-1 bg-slate-50/50 p-2 rounded-xl text-[11px]">
+              <div class="text-[10px] text-slate-500 font-medium">📜 ประวัติกิจกรรม:</div>
+              <div class="space-y-1 max-h-28 overflow-y-auto pr-1">
+                ${p.logs.slice().reverse().map(log => `
+                  <div class="text-[10px] text-slate-600 flex items-center justify-between border-b border-slate-100/60 pb-0.5">
+                    <span>${log.text}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : '';
+
+          let paidBadgeText = '⏳ รอโอน';
+          let paidBadgeClass = 'bg-rose-50 text-rose-600 border border-rose-200 font-medium';
+          if (p.paid) {
+            paidBadgeText = p.payMethod === 'cash' ? '✅ จ่ายแล้ว (เงินสด)' : '✅ จ่ายแล้ว (โอน)';
+            paidBadgeClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium';
+          }
+
+          return `
+            <li class="p-3.5 space-y-2 hover:bg-slate-50/50 transition">
+              <div class="flex items-center justify-between flex-wrap gap-1">
+                <div class="flex items-center gap-2">
+                  ${getMemberAvatarHtml(pAvatar, p.name, 'w-8 h-8')}
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span onclick="openMemberProfileModal('${p.name}')" class="font-medium text-slate-800 text-xs cursor-pointer hover:underline">${index + 1}. ${p.name}</span>
+                    ${getLevelBadgeHtml(p.level)}
+                    ${playingBadge}
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 flex-wrap">
+                  <span class="text-xs font-bold text-emerald-600 mr-1">${pCost} ฿</span>
+                  
+                  ${!p.paid ? `
+                    <button onclick="openPaymentModal('${p.name}', ${pCost})" class="px-2 py-0.5 text-[10px] bg-sky-50 text-sky-700 hover:bg-sky-100 rounded-lg border border-sky-200 transition font-medium" title="สแกนจ่าย">
+                      💳 QR
+                    </button>
+                  ` : ''}
+
+                  <span class="px-2 py-0.5 text-[10px] rounded-lg ${paidBadgeClass}">
+                    ${paidBadgeText}
+                  </span>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between bg-slate-50/60 p-1.5 rounded-xl border border-slate-100 text-xs">
+                <button onclick="toggleLogs(${index})" class="text-[10px] text-slate-500 hover:text-emerald-700 font-medium">
+                  ${p.showLogs ? '🙈 ซ่อนประวัติ' : '📜 ประวัติ'}
+                </button>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] text-slate-400">จำนวนเกม:</span>
+                  <span class="font-bold text-slate-700 text-xs">${p.games} เกม</span>
+                </div>
+              </div>
+
+              ${logsHtml}
+            </li>
+          `;
+        }).join('');
+      }
+
+      updateDailyExecutiveSummary();
+    }
+
+    // ฟังก์ชันสรุปภาพรวมรายวัน (ปิดการมองเห็นช่องรายรับรวม)
+    function updateDailyExecutiveSummary() {
+      const selectedDate = document.getElementById('statsFilterDate').value;
+      if (selectedDate) {
+        const d = new Date(selectedDate);
+        document.getElementById('summaryDateBadge').innerText = d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+      }
+
+      let totalPlayerGames = 0;
+      let totalPlayers = 0;
+
+      const dayRecords = historyRecords.filter(r => r.date && r.date.split('T')[0] === selectedDate);
+      dayRecords.forEach(r => {
+        if (r.playerDetails) {
+          totalPlayers += r.playerDetails.length;
+          r.playerDetails.forEach(p => {
+            totalPlayerGames += p.games;
+          });
+        }
+      });
+
+      const activeDate = document.getElementById('recordDate').value.split('T')[0];
+      if (selectedDate === activeDate) {
+        totalPlayers += players.length;
+        players.forEach(p => {
+          totalPlayerGames += p.games;
+        });
+      }
+
+      const totalShuttleUsed = (totalPlayerGames / playersPerShuttle);
+      const actualTotalGames = (totalPlayerGames / 4);
+
+      document.getElementById('dailyShuttleUsed').innerText = Number.isInteger(totalShuttleUsed) ? totalShuttleUsed : totalShuttleUsed.toFixed(1);
+      document.getElementById('dailyTotalGames').innerText = Number.isInteger(actualTotalGames) ? actualTotalGames : actualTotalGames.toFixed(1);
+      document.getElementById('dailyPlayerTotal').innerText = totalPlayers;
+    }
+
+    function renderMembers() {
+      const memberListEl = document.getElementById('memberList');
+      const countEl = document.getElementById('memberCount');
+      const tabCountEl = document.getElementById('tabMemberCount');
+
+      countEl.innerText = members.length;
+      tabCountEl.innerText = members.length;
+
+      if (members.length === 0) {
+        memberListEl.innerHTML = '<li class="p-4 text-center text-slate-400 text-xs">ยังไม่มีสมาชิกในระบบ</li>';
+        return;
+      }
+
+      const searchInputEl = document.getElementById('memberSearchInput');
+      const searchQuery = (searchInputEl ? searchInputEl.value : '').trim().toLowerCase();
+
+      const fullSorted = [...members].map(m => {
+        if (typeof m === 'string') return { name: m, level: 'BG', avatar: '', win: 0, lose: 0, draw: 0 };
+        return m;
+      }).sort((a, b) => {
+        const totalA = (a.win || 0) + (a.lose || 0) + (a.draw || 0);
+        const totalB = (b.win || 0) + (b.lose || 0) + (b.draw || 0);
+        const rateA = totalA > 0 ? (a.win || 0) / totalA : 0;
+        const rateB = totalB > 0 ? (b.win || 0) / totalB : 0;
+        return rateB - rateA;
+      }).map((m, idx) => ({ ...m, rank: idx + 1 }));
+
+      const sorted = searchQuery
+        ? fullSorted.filter(m => m.name.toLowerCase().includes(searchQuery))
+        : fullSorted;
+
+      if (sorted.length === 0) {
+        memberListEl.innerHTML = '<li class="p-4 text-center text-slate-400 text-xs">ไม่พบสมาชิกที่ค้นหา</li>';
+        return;
+      }
+
+      memberListEl.innerHTML = sorted.map((m) => {
+        const idx = m.rank - 1;
+        const win = m.win || 0;
+        const lose = m.lose || 0;
+        const draw = m.draw || 0;
+        const total = win + lose + draw;
+        const rate = total > 0 ? ((win / total) * 100).toFixed(1) : '0.0';
+
+        return `
+          <li class="p-3 flex items-center justify-between hover:bg-slate-50 transition border-b border-slate-100/80">
+            <div class="flex items-center gap-2.5">
+              <span class="text-xs font-bold text-slate-400 w-5 text-center">${idx + 1}</span>
+              ${getMemberAvatarHtml(m.avatar, m.name, 'w-9 h-9')}
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span onclick="openMemberProfileModal('${m.name}')" class="font-semibold text-slate-800 text-xs cursor-pointer hover:underline">${m.name}</span>
+                  ${getLevelBadgeHtml(m.level)}
+                </div>
+                <div class="text-[10px] text-slate-400 mt-0.5">
+                  ชนะ: <strong class="text-emerald-600">${win}</strong> | เสมอ: <strong class="text-amber-600">${draw}</strong> | แพ้: <strong class="text-rose-500">${lose}</strong> (Win Rate: <strong>${rate}%</strong>)
+                </div>
+              </div>
+            </div>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function toggleLogs(index) {
+      players[index].showLogs = !players[index].showLogs;
+      calculate();
+    }
+
+    function switchCourt(courtNum) {
+      activeCourtNumber = courtNum;
+      for (let i = 1; i <= 5; i++) {
+        const btn = document.getElementById(`courtTab${i}`);
+        if (i === courtNum) {
+          btn.className = "flex-1 py-1.5 rounded-lg bg-emerald-600 text-white shadow-sm transition";
+        } else {
+          btn.className = "flex-1 py-1.5 rounded-lg text-slate-600 hover:bg-white/50 transition";
+        }
+      }
+      document.getElementById('currentCourtTitle').innerText = `สนามแข่งขัน - สนาม ${courtNum}`;
+      document.getElementById('courtNumberBadge').innerText = courtNum;
+      loadCourtDataToUI(courtNum);
+    }
+
+    function loadCourtDataToUI(courtNum) {
+      const data = courtsData[courtNum] || { teamA1: '', teamA2: '', teamB1: '', teamB2: '', lastResult: null };
+      
+      document.getElementById('labelTeamA1').innerText = data.teamA1 || '-';
+      document.getElementById('labelTeamA2').innerText = data.teamA2 || '-';
+      document.getElementById('labelTeamB1').innerText = data.teamB1 || '-';
+      document.getElementById('labelTeamB2').innerText = data.teamB2 || '-';
+
+      updatePlayerCardAvatar('A1', data.teamA1);
+      updatePlayerCardAvatar('A2', data.teamA2);
+      updatePlayerCardAvatar('B1', data.teamB1);
+      updatePlayerCardAvatar('B2', data.teamB2);
+
+      updateCourtStatusDisplay(courtNum);
+    }
+
+    function updatePlayerCardAvatar(slot, name) {
+      const el = document.getElementById(`avatarTeam${slot}`);
+      if (!el) return;
+      if (!name) {
+        el.innerHTML = `<span>👤</span>`;
+        return;
+      }
+      const avatar = getMemberAvatarByName(name);
+      if (avatar) {
+        el.innerHTML = `<img src="${avatar}" class="w-full h-full object-cover" alt="${name}">`;
+      } else {
+        el.innerHTML = `<span class="font-bold text-slate-600 text-xs">${name.substring(0, 1).toUpperCase()}</span>`;
+      }
+    }
+
+    function updateCourtStatusDisplay(courtNum) {
+      const data = courtsData[courtNum];
+      const badge = document.getElementById('courtStatusBadge');
+      const cardA = document.getElementById('cardTeamA');
+      const cardB = document.getElementById('cardTeamB');
+      const badgeA = document.getElementById('badgeTeamA');
+      const badgeB = document.getElementById('badgeTeamB');
+
+      cardA.className = "bg-white p-3 rounded-xl space-y-2 text-center border-2 border-sky-200 shadow-sm transition-all";
+      cardB.className = "bg-white p-3 rounded-xl space-y-2 text-center border-2 border-rose-200 shadow-sm transition-all";
+      badgeA.classList.add('hidden');
+      badgeB.classList.add('hidden');
+
+      if (!data || (!data.teamA1 && !data.teamA2 && !data.teamB1 && !data.teamB2)) {
+        badge.innerText = "💤 สนามว่าง";
+        badge.className = "text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-950 text-emerald-400 border border-emerald-800";
+        return;
+      }
+
+      if (data.lastResult === 'A') {
+        badge.innerText = "🎉 A ชนะล่าสุด";
+        badge.className = "text-[10px] px-2 py-0.5 rounded-full font-bold bg-sky-500 text-white";
+        cardA.className = "bg-sky-50 p-3 rounded-xl space-y-2 text-center border-2 border-sky-500 shadow-md transition-all";
+        badgeA.innerText = "🏆 WINNER";
+        badgeA.className = "text-[9px] font-bold px-1.5 py-0.2 rounded bg-sky-500 text-white";
+        badgeA.classList.remove('hidden');
+      } else if (data.lastResult === 'B') {
+        badge.innerText = "🎉 B ชนะล่าสุด";
+        badge.className = "text-[10px] px-2 py-0.5 rounded-full font-bold bg-rose-500 text-white";
+        cardB.className = "bg-rose-50 p-3 rounded-xl space-y-2 text-center border-2 border-rose-500 shadow-md transition-all";
+        badgeB.innerText = "🏆 WINNER";
+        badgeB.className = "text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-500 text-white";
+        badgeB.classList.remove('hidden');
+      } else if (data.lastResult === 'D') {
+        badge.innerText = "🤝 เสมอกันล่าสุด";
+        badge.className = "text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-500 text-white";
+      } else {
+        badge.innerText = "⏳ กำลังแข่งขัน / รอดำเนินการ";
+        badge.className = "text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-800 text-emerald-200 border border-emerald-700";
+      }
+    }
+
+    function renderCourtsOverview() {
+      const overviewEl = document.getElementById('courtsOverview');
+      let html = '';
+      for (let c = 1; c <= 5; c++) {
+        const d = courtsData[c] || {};
+        const teamA = [d.teamA1, d.teamA2].filter(Boolean).join(' + ') || 'ว่าง';
+        const teamB = [d.teamB1, d.teamB2].filter(Boolean).join(' + ') || 'ว่าง';
+        const isCurrent = c === activeCourtNumber;
+
+        html += `
+          <div onclick="switchCourt(${c})" class="p-2 rounded-xl border flex items-center justify-between cursor-pointer transition ${isCurrent ? 'bg-emerald-100/70 border-emerald-300' : 'bg-white border-slate-200/80 hover:bg-slate-50'}">
+            <span class="font-bold text-slate-700 text-[11px]">สนาม ${c}</span>
+            <span class="text-[10px] text-slate-500 truncate max-w-[200px]">${teamA} <strong class="text-rose-500">VS</strong> ${teamB}</span>
+          </div>
+        `;
+      }
+      overviewEl.innerHTML = html;
+    }
+
+    // ฟังก์ชันแสดงประวัติย้อนหลัง (ปิดการมองเห็นช่องรายรับรวม)
+    function renderHistory() {
+      const historyListEl = document.getElementById('historyList');
+
+      if (historyRecords.length === 0) {
+        historyListEl.innerHTML = '<p class="text-center text-xs text-slate-400 py-3">ยังไม่มีข้อมูลประวัติบันทึก</p>';
+        return;
+      }
+
+      historyListEl.innerHTML = historyRecords.map((r, rIdx) => {
+        let totalGames = 0;
+
+        const playersHtml = (r.playerDetails || []).map((p) => {
+          totalGames += p.games;
+
+          let paidBadgeText = '⏳ รอโอน';
+          let paidBadgeClass = 'bg-rose-50 text-rose-600 border border-rose-200';
+          if (p.paid) {
+            paidBadgeText = p.payMethod === 'cash' ? '✅ จ่ายแล้ว (เงินสด)' : '✅ จ่ายแล้ว (โอน)';
+            paidBadgeClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+          }
+
+          return `
+            <div class="flex items-center justify-between py-1 border-b border-slate-100 last:border-0 text-[11px]">
+              <span class="text-slate-700 font-medium">${p.name} (${p.games} เกม)</span>
+              <span class="px-2 py-0.5 text-[9px] rounded-lg font-medium ${paidBadgeClass}">
+                ${paidBadgeText}
+              </span>
+            </div>
+          `;
+        }).join('');
+
+        const shuttleUsed = (totalGames / playersPerShuttle);
+
+        return `
+          <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 space-y-2 shadow-2xs">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+              <div>
+                <div class="text-xs font-bold text-slate-800">📅 ${formatDateTimeString(r.date)}</div>
+                <div class="text-[10px] text-slate-400">ผู้เล่น ${r.playerDetails ? r.playerDetails.length : 0} คน · ใช้ลูกแบด ${Number.isInteger(shuttleUsed) ? shuttleUsed : shuttleUsed.toFixed(1)} ลูก</div>
+              </div>
+            </div>
+
+            <div class="space-y-1 bg-slate-50/50 p-2 rounded-xl">
+              ${playersHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  </script>
+</body>
+</html>
